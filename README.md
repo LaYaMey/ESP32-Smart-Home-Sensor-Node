@@ -11,7 +11,6 @@ A ESP32-based smart home sensor client with sensors, OLED display, NTP time sync
 - **Analog Input**: Soil moisture sensor (analog output)
 
 <img src="Client_Node_Board.jpeg" alt="Image of my first Client Node Board prototype on a stripboard" width="400">
-
 <p>My prototype on a stripboard.</p>
 
 ### Connections
