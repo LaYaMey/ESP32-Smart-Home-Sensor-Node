@@ -6,16 +6,30 @@
 #include "error_handler.h"
 #include "display_handler.h"
 
-static ApiConfig apiConfig = {
-  "http://192.168.178.59:8000", // FastAPI server
-  "livingroom"                  // Default room tag 
-};
+static ApiConfig apiConfig;
 
 void setApiConfig(const ApiConfig& config) {
   apiConfig = config;
+  displayMessage("Server IP: " + apiConfig.serverIP);
 }
 
-bool postSensorData(float value, const char* measurement, const char* extraTagKey, const char* extraTagValue) {
+IPAddress mDNSResolveIP(const String& domain_name) {
+  IPAddress server_ip = IPAddress(0,0,0,0);
+
+  int attempts = 3;
+  displayMessage("Resolving mDNS to IP");
+  while (attempts > 0){
+    attempts--;
+    WiFi.hostByName(domain_name.c_str(), server_ip);
+    if (server_ip != IPAddress(0,0,0,0)){
+      return server_ip;
+    }
+  }
+  displayMessage("mDNS resolution failed");
+  return server_ip;
+}
+
+bool postSensorData(float value, const String& measurement, const String& extraTagKey, const String&  extraTagValue) {
   if (WiFi.status() != WL_CONNECTED) {
     signalError(WIFI_ERROR);
     displayMessage("WiFi Error");
@@ -23,7 +37,8 @@ bool postSensorData(float value, const char* measurement, const char* extraTagKe
   }
 
   HTTPClient http;
-  String url = String(apiConfig.baseUrl) + "/submit";
+  String url = "http://" + String(apiConfig.serverIP) + ":8000/submit";
+
   http.begin(url);
   http.addHeader("Content-Type", "application/json");
 
@@ -35,7 +50,7 @@ bool postSensorData(float value, const char* measurement, const char* extraTagKe
   JsonObject tags = json.createNestedObject("tags");
   tags["sensorname"] = apiConfig.sensorId;
 
-  if (extraTagKey && extraTagValue) {
+  if (!extraTagKey.isEmpty() && !extraTagValue.isEmpty()) {
     tags[extraTagKey] = extraTagValue;
   }
 
@@ -47,7 +62,11 @@ bool postSensorData(float value, const char* measurement, const char* extraTagKe
 
   if (responseCode < 200 || responseCode >= 300) {
     signalError(POST_ERROR);
-    displayMessage("API Error");
+    //displayMessage("API Error");
+
+    String msg = "HTTP " + String(responseCode);
+    displayMessage(msg);
+    delay(5000);
     return false;
   }
   //displayMessage("API Success");
