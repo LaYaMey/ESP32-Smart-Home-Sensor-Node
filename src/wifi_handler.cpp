@@ -11,41 +11,32 @@ const String ssid = WIFI_SSID;
 const String password = WIFI_PASSWORD;
 
 
-bool wifiConnected = false;
+static unsigned long lastReconnectAttempt = 0;
+static unsigned long wifiDownSince = 0;
 
-void connectToWiFi() {
-  WiFi.begin(ssid, password);  // Use the credentials directly here
+void setupWiFi() {
+  WiFi.mode(WIFI_STA);
+  WiFi.persistent(false);
+  WiFi.setAutoReconnect(true);
+  WiFi.setSleep(false);
+  WiFi.begin(ssid, password);
 }
 
-bool checkWiFiConnected() {
+// Call every loop(); never blocks
+void maintainWiFi() {
+  unsigned long now = millis();
   if (WiFi.status() == WL_CONNECTED) {
-    wifiConnected = true;
-    return true;
-  } else {
-    return false;
+    wifiDownSince = 0;
+    return;
   }
-}
+  if (wifiDownSince == 0) wifiDownSince = now;
 
-void waitForWiFi(unsigned long* startWifiAttempt) {
-  while (!checkWiFiConnected() && millis() - *startWifiAttempt < 150000) {
-    displayMessage("Waiting for WiFi");
-    delay(500);
+  if (now - lastReconnectAttempt > 20000) {   // retry every 20 s
+    lastReconnectAttempt = now;
+    WiFi.disconnect();
+    WiFi.begin(ssid, password);
   }
-  if (!wifiConnected) {
-    signalError(WIFI_ERROR); // Only signal if it actually failed
-    displayMessage("WiFi timeout");
-    delay(1000);
-  } else {
-    displayMessage("WiFi connected");
-  }
-}
-
-void ensureWiFiConnected() {
-  if (WiFi.status() != WL_CONNECTED) {
-    wifiConnected = false;
-    displayMessage("Reconnecting WiFi...");
-    unsigned long wifiStart = millis();
-    connectToWiFi();
-    waitForWiFi(&wifiStart);
+  if (now - wifiDownSince > 10UL * 60 * 1000) {  // down for 10 min -> reboot
+    ESP.restart();
   }
 }

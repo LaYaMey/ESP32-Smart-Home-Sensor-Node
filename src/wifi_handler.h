@@ -4,10 +4,8 @@
 #include <WiFi.h>
 
 // Function to start WiFi connection process
-void connectToWiFi();
-bool checkWiFiConnected();
-void waitForWiFi(unsigned long* startWifiAttempt);
-void ensureWiFiConnected();
+void setupWiFi();
+void maintainWiFi(); 
 
 // Global flag to check WiFi connection status
 extern bool wifiConnected;
